@@ -1,0 +1,6 @@
+data/
+eval_data/
+logs/
+__pycache__/
+*.pt
+*.pt.tar

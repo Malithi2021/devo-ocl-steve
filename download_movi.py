@@ -14,6 +14,7 @@ parser.add_argument('--level', default='e')
 parser.add_argument('--split', default='train')
 parser.add_argument('--version', default='1.0.0')
 parser.add_argument('--image_size', type=int, default=128)
+parser.add_argument('--max_videos', type=int, default=1000)
 
 args = parser.parse_args()
 
@@ -37,3 +38,6 @@ for record in train_iter:
         vutils.save_image(img, os.path.join(path_vid, f"{t:08}_image.png"))
 
     b += 1
+
+    if b >= args.max_videos:
+        break
