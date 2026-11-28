@@ -93,6 +93,10 @@ The model evaluated is the one with the lowest validation loss (epoch 58).
 | LR half-life (steps) | 37500 |
 | Gumbel temperature | 1.0 to 0.1 over 4500 steps |
 | Gradient clipping (max norm, inf) | 0.05 |
+| CNN hidden size / MLP hidden size | 64 / 192 |
+| Predictor blocks / heads | 1 / 4 |
+| Dropout (predictor / decoder) | 0.0 / 0.1 |
+| Gumbel-softmax | soft (`--hard` not set) |
 | Seed | 0 |
 
 ## Changes from the original
@@ -105,6 +109,10 @@ Compute time was limited, so:
 - Training data limited to the first 1000 videos of the MOVi-A training split.
 - Added a `--max_videos` option to both download scripts.
 - `--num_workers` set to 2.
+- Evaluated one trained model (one seed); the evaluation script's default expects
+  three.
+- Evaluated on a CPU using a copy of the evaluation script with its two `.cuda()`
+  calls disabled.
 
 The model architecture and loss are unchanged. With much shorter training, the score
 should not be compared directly with the paper's results.
