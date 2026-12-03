@@ -11,16 +11,16 @@ ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 
 class GlobVideoDataset(Dataset):
-    def __init__(self, root, phase, img_size, ep_len=3, img_glob='*.png'):
+    def __init__(self, root, phase, img_size, ep_len=3, img_glob='*.png', train_frac=0.7, val_end=0.85):
         self.root = root
         self.img_size = img_size
         self.total_dirs = sorted(glob.glob(root))
         self.ep_len = ep_len
 
         if phase == 'train':
-            self.total_dirs = self.total_dirs[:int(len(self.total_dirs) * 0.7)]
+            self.total_dirs = self.total_dirs[:int(len(self.total_dirs) * train_frac)]
         elif phase == 'val':
-            self.total_dirs = self.total_dirs[int(len(self.total_dirs) * 0.7):int(len(self.total_dirs) * 0.85)]
+            self.total_dirs = self.total_dirs[int(len(self.total_dirs) * train_frac):int(len(self.total_dirs) * val_end)]
         elif phase == 'test':
             self.total_dirs = self.total_dirs[int(len(self.total_dirs) * 0.85):]
         else:
