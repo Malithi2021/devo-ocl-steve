@@ -29,6 +29,7 @@ for name, vids in split.items():
         for t, f in enumerate(frames):
             Image.open(os.path.join(img_root, v, f)).convert('RGB').resize(S).save(f'{out}/{t:08}_image.png')
             ann = np.array(Image.open(os.path.join(ann_root, v, f[:-4] + '.png')).resize(S, Image.NEAREST))
+            ann[ann == 255] = 0  # DAVIS void pixels (255) are treated as background
             top = max(top, int(ann.max()))
             for n in range(a.max_num_objs):
                 Image.fromarray(((ann == n) * 255).astype(np.uint8)).save(f'{out}/{t:08}_mask_{n:02}.png')
