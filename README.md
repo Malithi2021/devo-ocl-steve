@@ -1,12 +1,8 @@
 # Object-centric learning with developmental constraints: Phases 1 and 2
 
-STEVE (Singh et al., NeurIPS 2022) with 64x64 input: unsupervised, unconditional
-(randomly initialised slots), RGB frames only, no optical flow.
-
-- Phase 1: trained and tested on MOVi-A (this section and the sections below).
-- Phase 2: trained and tested on DAVIS 2017 (see "Phase 2: DAVIS 2017" near the end).
-
-Based on the authors' code, `evaluate` branch of
+STEVE (Singh et al., NeurIPS 2022) at 64x64, trained without supervision on MOVi-A
+(Phase 1) and DAVIS 2017 (Phase 2), with randomly initialised slots, RGB frames only
+and no optical flow. The code is based on the authors' `evaluate` branch of
 https://github.com/singhgautam/steve (see `LICENSE`).
 
 ## Results
@@ -128,15 +124,12 @@ STEVE trained from scratch on DAVIS 2017 (unsupervised, 480p) at 64x64.
 
 ### Data and split
 
-Frames and object masks come from the DAVIS 2017 unsupervised trainval 480p package
-(`Annotations_unsupervised`, `JPEGImages`). `prep_davis.py` splits the videos at random
-with seed 0: 80% for training and validation (72 videos) and 20% for testing (18
-videos). The video names are written to `split.json`. It then resizes frames and masks
-to 64x64 and writes them in the same layout as the MOVi data, so the existing training
-and evaluation code is reused. Mask 00 of each frame is the background and masks
-01 to 11 are the annotated objects (at most 8 objects occur). The void label 255,
-which occurs only in 13 frames of the `tennis` video (about 3,700 pixels), is treated
-as background.
+Download the DAVIS 2017 unsupervised trainval 480p package
+(`Annotations_unsupervised`, `JPEGImages`) and run `prep_davis.py`. It splits the
+videos at random with seed 0: 80% for training and validation (72 videos) and 20% for
+testing (18 videos), and writes the names to `split.json`. It saves frames and masks
+at 64x64 in the MOVi layout. Mask 00 is the background and masks 01 to 11 are the
+objects. The void label 255 is treated as background.
 
 ```bash
 wget https://data.vision.ee.ethz.ch/csergi/share/davis/DAVIS-2017-Unsupervised-trainval-480p.zip
@@ -144,10 +137,10 @@ unzip DAVIS-2017-Unsupervised-trainval-480p.zip      # creates DAVIS/
 python prep_davis.py --davis_root DAVIS --out_dir davis64
 ```
 
-`train.py` now takes `--train_frac` and `--val_end` (defaults 0.7 and 0.85, which keep
-the earlier behaviour). For DAVIS, `--train_frac 0.85 --val_end 1.0` uses the 72
-trainval videos as 61 for training and 11 for validation, so the test videos are
-never used for training or model selection.
+`train.py` has `--train_frac` and `--val_end` (defaults 0.7 and 0.85, the original
+split). For DAVIS, `--train_frac 0.85 --val_end 1.0` splits the 72 trainval videos
+into 61 for training and 11 for validation. The test videos are not used for training
+or model selection.
 
 ### Training
 
@@ -159,11 +152,10 @@ python train.py --image_size 64 --data_path "davis64/trainval/*" \
 ```
 
 There are 58 steps per epoch. The schedule was planned for 20,000 steps (345 epochs).
-Validation loss was lowest at epoch 66 (3,828 steps) and then rose while the training
-loss kept falling, so the model overfits the small training set. Training was stopped
-at about epoch 200, and `best_model.pt` (epoch 66, lowest validation loss) was used for
-all test results. All other settings are the same as in the training configuration
-table above.
+Validation loss was lowest at epoch 66 (3,828 steps) and then rose while training loss
+kept falling. Training was stopped at about epoch 200. All test results use
+`best_model.pt` (epoch 66, lowest validation loss). Other settings match the training
+configuration table above.
 
 ### Evaluation
 
@@ -181,10 +173,10 @@ second script has a `--device` option).
 
 - **FG-ARI = 7.19.** Computed over 32 full batches of 6 clips (192 of the 194 test
   clips; the last incomplete batch is dropped by the existing script).
-- **mBO = 23.69.** `eval_mbo_samples.py` matches each ground-truth object mask (background
-  excluded) in each frame to the predicted slot mask with the highest IoU and averages
-  these values over all 2,189 object masks in the 194 test clips. Predicted masks are the
-  argmax of the slot attention maps, as for FG-ARI.
+- **mBO = 23.69.** Each ground-truth object mask (background excluded) is matched to
+  the predicted slot mask with the highest IoU. The IoUs are averaged over all 2,189
+  object masks in the 194 test clips. Predicted masks are the argmax of the slot
+  attention maps, as for FG-ARI.
 
 ### Sample segmentations
 
@@ -195,22 +187,17 @@ clip: the frame, the ground-truth objects and the predicted slots.
 
 ### Discussion
 
-The scores are low and the samples show why. The model splits each frame into roughly
-ten regions by colour and position (sky, ground, crowd) and mostly does not isolate
-the annotated objects. A few slots overlap an object, for example the person on the
-beach, which accounts for the non-zero mBO. The regions are fairly stable between the
-first and last frame of a clip. This is expected for a model trained from scratch
-on 61 real videos at 64x64, and it overfits quickly. FG-ARI is also near zero for any
-frame with a single ground-truth object, however good the segmentation, and many DAVIS
-videos have only one object, so mBO is the more informative number here.
+The model mostly splits frames into regions by colour and position (sky, ground,
+crowd) instead of isolating the annotated objects. It overfits the small training set.
+FG-ARI is near zero for frames with a single ground-truth object, and many DAVIS videos
+have only one, so mBO is the more informative score here.
 
 ### Changes from the original for Phase 2
 
-- Training data: 61 DAVIS videos (11 for validation); the original STEVE uses much
-  larger datasets.
-- Learning-rate warm-up and temperature schedules were set to 3,000 steps and the
-  half-life to 25,000 for the planned 20,000 steps; training stopped early as described.
-- Evaluation on a CPU, one seed, one trained model.
+Training used 61 DAVIS videos (11 more for validation), far fewer than the original
+STEVE datasets. Warm-up and temperature schedules were set to 3,000 steps and the
+half-life to 25,000 for the planned 20,000 steps, and training stopped early as
+described. Evaluation used a CPU, one seed and one trained model.
 
 ## Citation
 
