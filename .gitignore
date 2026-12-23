@@ -4,3 +4,7 @@ logs/
 __pycache__/
 *.pt
 *.pt.tar
+davis64/
+co3d64/
+DAVIS/
+*.zip

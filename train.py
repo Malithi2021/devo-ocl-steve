@@ -32,6 +32,12 @@ parser.add_argument('--data_path', default='data/*')
 parser.add_argument('--train_frac', type=float, default=0.7)
 parser.add_argument('--val_end', type=float, default=0.85)
 parser.add_argument('--log_path', default='logs/')
+parser.add_argument('--run_dir', default=None, help='fixed output folder; rerunning the same command resumes from it')
+parser.add_argument('--init_weights', default=None, help='model weights to start from (finetuning); ignored when resuming')
+parser.add_argument('--sigma', type=float, default=0.0, help='Gaussian blur, pixels at image_size')
+parser.add_argument('--saturation', type=float, default=1.0, help='1 = colour, 0 = greyscale')
+parser.add_argument('--schedule', default=None,
+                    help='training diet by epoch, "epochs:sigma:saturation,..."; validation keeps --sigma/--saturation')
 
 parser.add_argument('--lr_dvae', type=float, default=3e-4)
 parser.add_argument('--lr_enc', type=float, default=1e-4)
@@ -68,14 +74,27 @@ args = parser.parse_args()
 
 torch.manual_seed(args.seed)
 
+device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+
+stages = []  # one (sigma, saturation) per training epoch
+if args.schedule:
+    for part in args.schedule.split(','):
+        n, sigma, sat = part.split(':')
+        stages += [(float(sigma), float(sat))] * int(n)
+    args.epochs = len(stages)
+
 arg_str_list = ['{}={}'.format(k, v) for k, v in vars(args).items()]
 arg_str = '__'.join(arg_str_list)
-log_dir = os.path.join(args.log_path, datetime.today().isoformat())
+if args.run_dir:
+    log_dir = args.run_dir
+    args.checkpoint_path = os.path.join(log_dir, 'checkpoint.pt.tar')
+else:
+    log_dir = os.path.join(args.log_path, datetime.today().isoformat())
 writer = SummaryWriter(log_dir)
 writer.add_text('hparams', arg_str)
 
-train_dataset = GlobVideoDataset(root=args.data_path, phase='train', img_size=args.image_size, ep_len=args.ep_len, img_glob='????????_image.png', train_frac=args.train_frac, val_end=args.val_end)
-val_dataset = GlobVideoDataset(root=args.data_path, phase='val', img_size=args.image_size, ep_len=args.ep_len, img_glob='????????_image.png', train_frac=args.train_frac, val_end=args.val_end)
+train_dataset = GlobVideoDataset(root=args.data_path, phase='train', img_size=args.image_size, ep_len=args.ep_len, img_glob='????????_image.png', train_frac=args.train_frac, val_end=args.val_end, sigma=args.sigma, saturation=args.saturation)
+val_dataset = GlobVideoDataset(root=args.data_path, phase='val', img_size=args.image_size, ep_len=args.ep_len, img_glob='????????_image.png', train_frac=args.train_frac, val_end=args.val_end, sigma=args.sigma, saturation=args.saturation)
 
 loader_kwargs = {
     'batch_size': args.batch_size,
@@ -106,8 +125,10 @@ else:
     start_epoch = 0
     best_val_loss = math.inf
     best_epoch = 0
+    if args.init_weights:
+        model.load_state_dict(torch.load(args.init_weights, map_location='cpu'))
 
-model = model.cuda()
+model = model.to(device)
 if args.use_dp:
     model = DP(model)
 
@@ -145,6 +166,10 @@ def visualize(video, recon_dvae, recon_tf, attns, N=8):
 
 for epoch in range(start_epoch, args.epochs):
     model.train()
+
+    if stages:
+        train_dataset.sigma, train_dataset.saturation = stages[epoch]
+        print('Diet for epoch {}: sigma={} saturation={}'.format(epoch + 1, *stages[epoch]))
     
     for batch, video in enumerate(train_loader):
         global_step = epoch * train_epoch_size + batch
@@ -176,7 +201,7 @@ for epoch in range(start_epoch, args.epochs):
         optimizer.param_groups[1]['lr'] = lr_decay_factor * lr_warmup_factor_enc * args.lr_enc
         optimizer.param_groups[2]['lr'] = lr_decay_factor * lr_warmup_factor_dec * args.lr_dec
 
-        video = video.cuda()
+        video = video.to(device)
 
         optimizer.zero_grad()
         
@@ -218,7 +243,7 @@ for epoch in range(start_epoch, args.epochs):
         val_mse = 0.
 
         for batch, video in enumerate(val_loader):
-            video = video.cuda()
+            video = video.to(device)
 
             (recon, cross_entropy, mse, attns) = model(video, tau, args.hard)
 
@@ -264,8 +289,11 @@ for epoch in range(start_epoch, args.epochs):
             'optimizer': optimizer.state_dict(),
         }
 
-        torch.save(checkpoint, os.path.join(log_dir, 'checkpoint.pt.tar'))
+        # write to a temporary file first, so a disconnect cannot leave a half-written checkpoint
+        torch.save(checkpoint, os.path.join(log_dir, 'checkpoint.tmp'))
+        os.replace(os.path.join(log_dir, 'checkpoint.tmp'), os.path.join(log_dir, 'checkpoint.pt.tar'))
 
         print('====> Best Loss = {:F} @ Epoch {}'.format(best_val_loss, best_epoch))
 
+torch.save(model.module.state_dict() if args.use_dp else model.state_dict(), os.path.join(log_dir, 'final_model.pt'))
 writer.close()

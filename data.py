@@ -7,11 +7,15 @@ from PIL import Image, ImageFile
 from torchvision import transforms
 from torch.utils.data import Dataset
 
+from diet import apply_diet
+
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 
 class GlobVideoDataset(Dataset):
-    def __init__(self, root, phase, img_size, ep_len=3, img_glob='*.png', train_frac=0.7, val_end=0.85):
+    def __init__(self, root, phase, img_size, ep_len=3, img_glob='*.png', train_frac=0.7, val_end=0.85, sigma=0.0, saturation=1.0):
+        self.sigma = sigma
+        self.saturation = saturation
         self.root = root
         self.img_size = img_size
         self.total_dirs = sorted(glob.glob(root))
@@ -47,14 +51,16 @@ class GlobVideoDataset(Dataset):
         for img_loc in self.episodes[idx]:
             image = Image.open(img_loc).convert("RGB")
             image = image.resize((self.img_size, self.img_size))
-            tensor_image = self.transform(image)
+            tensor_image = apply_diet(self.transform(image), self.sigma, self.saturation)
             video += [tensor_image]
         video = torch.stack(video, dim=0)
         return video
 
 
 class GlobVideoDatasetWithMasks(Dataset):
-    def __init__(self, root, img_size, num_segs, ep_len=6, img_glob='*_image.png'):
+    def __init__(self, root, img_size, num_segs, ep_len=6, img_glob='*_image.png', sigma=0.0, saturation=1.0):
+        self.sigma = sigma
+        self.saturation = saturation
         self.root = root
         self.img_size = img_size
         self.total_dirs = sorted(glob.glob(root))
@@ -91,7 +97,7 @@ class GlobVideoDatasetWithMasks(Dataset):
         for img_loc in self.episodes_rgb[idx]:
             image = Image.open(img_loc).convert("RGB")
             image = image.resize((self.img_size, self.img_size))
-            tensor_image = self.transform(image)
+            tensor_image = apply_diet(self.transform(image), self.sigma, self.saturation)
             video += [tensor_image]
         video = torch.stack(video, dim=0)
 
