@@ -1,0 +1,12 @@
+{
+ "name": "davis_finetune_blur_grey",
+ "model": "/content/drive/MyDrive/devo_ocl/runs/davis_finetune_blur_grey/final_model.pt",
+ "sigma": 0.0,
+ "saturation": 1.0,
+ "FG-ARI": 8.01,
+ "ARI_all_pixels": 2.13,
+ "mBO": 24.93,
+ "clips": 194,
+ "clips_without_foreground": 0,
+ "object_masks": 2189
+}

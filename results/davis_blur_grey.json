@@ -1,0 +1,12 @@
+{
+ "name": "davis_blur_grey",
+ "model": "/content/drive/MyDrive/devo_ocl/runs/davis_blur_grey/best_model.pt",
+ "sigma": 1.14,
+ "saturation": 0.0,
+ "FG-ARI": 7.62,
+ "ARI_all_pixels": 2.18,
+ "mBO": 24.69,
+ "clips": 194,
+ "clips_without_foreground": 0,
+ "object_masks": 2189
+}

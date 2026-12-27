@@ -1,0 +1,12 @@
+{
+ "name": "co3d_finetune_blur_grey",
+ "model": "/content/drive/MyDrive/devo_ocl/runs/co3d_finetune_blur_grey/final_model.pt",
+ "sigma": 0.0,
+ "saturation": 1.0,
+ "FG-ARI": 0.0,
+ "ARI_all_pixels": 3.94,
+ "mBO": 37.19,
+ "clips": 800,
+ "clips_without_foreground": 0,
+ "object_masks": 4721
+}

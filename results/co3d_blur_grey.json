@@ -1,0 +1,12 @@
+{
+ "name": "co3d_blur_grey",
+ "model": "/content/drive/MyDrive/devo_ocl/runs/co3d_blur_grey/best_model.pt",
+ "sigma": 1.14,
+ "saturation": 0.0,
+ "FG-ARI": 0.38,
+ "ARI_all_pixels": 4.12,
+ "mBO": 37.97,
+ "clips": 800,
+ "clips_without_foreground": 0,
+ "object_masks": 4721
+}
