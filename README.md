@@ -421,10 +421,10 @@ Baseline:
 ### Discussion
 
 - **DAVIS:** the diets made little difference. mBO is between 24.30 and 24.93 for all
-  four models. The finetuned model has the highest scores of the four, but the gaps are
-  under 1 point and there is only one seed. All models beat the grid on mBO by about 2
-  to 3 points but are below it on FG-ARI, so they do not segment the objects reliably.
-  With 61 training videos, the small training set is a likely reason.
+  four models. The finetuned model has the highest FG-ARI and mBO of the four, but the
+  gaps are under 1 point and there is only one seed. All models beat the grid on mBO by
+  about 2 to 3 points but are below it on FG-ARI, so they do not segment the objects
+  reliably. With 61 training videos, the small training set is a likely reason.
 - **CO3D:** all models are well above the grid on mBO (37.19 to 43.00 against 24.53).
   Blur alone gave the highest mBO, 1.64 points above the baseline. Blur with greyscale
   was 3.39 points below the baseline and the finetuned model 4.17 points below it, so
