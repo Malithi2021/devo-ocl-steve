@@ -213,7 +213,8 @@ then finetuned back to sharp colour. All runs use the Colab notebook
 | 2.b CO3D baseline | `co3d_base` |
 | 3.a Blur | `davis_blur`, `co3d_blur` |
 | 3.b Blur and greyscale | `davis_blur_grey`, `co3d_blur_grey` |
-| 3.c Finetuning | `davis_finetune_blur_grey`, `co3d_finetune_blur_grey` |
+| 3.c Finetuning from 3.a | `davis_finetune_blur`, `co3d_finetune_blur` |
+| 3.c Finetuning from 3.b (extra) | `davis_finetune_blur_grey`, `co3d_finetune_blur_grey` |
 
 ### CO3D subset
 
@@ -280,24 +281,30 @@ Phase 3 runs have the same training length and evaluation script.
 
 ### Finetuning (Task 3.c)
 
-**Assumption:** the brief asks to finetune the model from 3.a by gradually reducing the
-blur and restoring colour. The 3.a model was trained on colour videos, so it has no
-colour to restore. We therefore finetuned the 3.b model (blurred and greyscale). This
-follows the staged curriculum of Cai et al. (2026), which moves from blurred,
-low-saturation input to sharp colour.
+The brief asks to finetune the model from 3.a by gradually reducing the blur and
+restoring colour. The 3.a model was trained on colour videos, so it has no colour to
+restore. Both readings were therefore run on each dataset:
+
+- **From 3.a (as written):** the blurred model is finetuned while the blur is gradually
+  reduced. Colour stays full throughout.
+- **From 3.b (our assumption of what "restoring colour" may mean):** the blurred
+  greyscale model is finetuned while the blur is reduced and the colour is restored.
+  This follows the staged curriculum of Cai et al. (2026), which moves from blurred,
+  low-saturation input to sharp colour.
 
 The source model's `best_model.pt` is loaded with `--init_weights` and trained for 30
 epochs with `--schedule`, which changes the diet over 8 stages. The stage lengths are
-those of Cai et al. Their blur (4 to 0 pixels at 224x224) is scaled to 64x64, and each
-saturation is the middle of their range for that stage, except the last two, which are
-set to 0.90 and 1.0 so that training ends on full colour. Validation stays at sharp
-colour.
+those of Cai et al. Their blur (4 to 0 pixels at 224x224) is scaled to 64x64. For the
+run from 3.b, each saturation is the middle of their range for that stage, except the
+last two, which are set to 0.90 and 1.0 so that training ends on full colour.
+Validation stays at sharp colour.
 
 | Stage | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
 | Epochs | 10 | 6 | 1 | 5 | 1 | 2 | 3 | 2 |
 | `sigma` | 1.14 | 0.86 | 0.57 | 0.57 | 0.29 | 0.29 | 0.0 | 0.0 |
-| `saturation` | 0.28 | 0.44 | 0.44 | 0.60 | 0.60 | 0.76 | 0.90 | 1.0 |
+| `saturation` from 3.a | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
+| `saturation` from 3.b | 0.28 | 0.44 | 0.44 | 0.60 | 0.60 | 0.76 | 0.90 | 1.0 |
 
 Each `--schedule` stage is written as `epochs:sigma:saturation`:
 
@@ -305,10 +312,14 @@ Each `--schedule` stage is written as `epochs:sigma:saturation`:
 python train.py --image_size 64 --num_workers 2 --data_path "co3d64/trainval/*" \
     --train_frac 0.9 --val_end 1.0 --steps 20000 --lr_warmup_steps 300 \
     --tau_steps 3000 --tau_start 0.1 --tau_final 0.1 --lr_half_life 25000 \
-    --init_weights runs/co3d_blur_grey/best_model.pt \
-    --schedule "10:1.14:0.28,6:0.86:0.44,1:0.57:0.44,5:0.57:0.6,1:0.29:0.6,2:0.29:0.76,3:0.0:0.9,2:0.0:1.0" \
-    --run_dir runs/co3d_finetune_blur_grey
+    --init_weights runs/co3d_blur/best_model.pt \
+    --schedule "10:1.14:1.0,6:0.86:1.0,1:0.57:1.0,5:0.57:1.0,1:0.29:1.0,2:0.29:1.0,3:0.0:1.0,2:0.0:1.0" \
+    --run_dir runs/co3d_finetune_blur
 ```
+
+For the run from 3.b, use `--init_weights runs/co3d_blur_grey/best_model.pt`,
+`--run_dir runs/co3d_finetune_blur_grey` and
+`--schedule "10:1.14:0.28,6:0.86:0.44,1:0.57:0.44,5:0.57:0.6,1:0.29:0.6,2:0.29:0.76,3:0.0:0.9,2:0.0:1.0"`.
 
 ### Evaluation
 
@@ -345,8 +356,9 @@ clip and keeps all clips, leaving only clips without foreground out of FG-ARI.
 
 1. Open `notebooks/phase3_colab.ipynb` in Google Colab and select **Runtime > Change
    runtime type > T4 GPU**. The notebook clones the `phase3` branch.
-2. In section 0, set `INDEX_PARITY` (`'odd'` or `'even'`), `FINETUNE_FROM`
-   (`'blur_grey'` for the results below) and `RUN` (`['davis']`, `['co3d']` or both).
+2. In section 0, set `INDEX_PARITY` (`'odd'` or `'even'`), `FINETUNE_FROM` (`'blur'`
+   for 3.a or `'blur_grey'` for 3.b) and `RUN` (`['davis']`, `['co3d']` or both). For all
+   results below, run the notebook once with each `FINETUNE_FROM` value.
    `QUICK_CHECK = True` only tests the setup and times one epoch.
 3. Use **Runtime > Run all** and allow access to Google Drive.
 4. If Colab disconnects, run all again. Checkpoints are kept in `MyDrive/devo_ocl`.
@@ -367,6 +379,7 @@ Taken from the `eval.py` JSON files in `results/`. One seed was used for each ru
 | `davis_base` | Baseline | sharp colour | 7.60 | 24.30 | 1.90 |
 | `davis_blur` | 3.a Blur | blurred colour | 7.35 | 24.61 | 2.11 |
 | `davis_blur_grey` | 3.b Blur and greyscale | blurred greyscale | 7.62 | 24.69 | 2.18 |
+| `davis_finetune_blur` | 3.c Finetuned from 3.a | sharp colour | 8.23 | 25.43 | 2.06 |
 | `davis_finetune_blur_grey` | 3.c Finetuned from 3.b | sharp colour | 8.01 | 24.93 | 2.13 |
 
 **CO3D** (200 test videos, 800 clips, 4,721 object masks)
@@ -377,6 +390,7 @@ Taken from the `eval.py` JSON files in `results/`. One seed was used for each ru
 | `co3d_base` | 2.b Baseline | sharp colour | 0.12 | 41.36 | 4.66 |
 | `co3d_blur` | 3.a Blur | blurred colour | 0.12 | 43.00 | 4.68 |
 | `co3d_blur_grey` | 3.b Blur and greyscale | blurred greyscale | 0.38 | 37.97 | 4.12 |
+| `co3d_finetune_blur` | 3.c Finetuned from 3.a | sharp colour | 0.25 | 40.00 | 4.57 |
 | `co3d_finetune_blur_grey` | 3.c Finetuned from 3.b | sharp colour | 0.00 | 37.19 | 3.94 |
 
 ### Sample segmentations: DAVIS
@@ -396,7 +410,11 @@ Baseline:
 
 ![davis blur_grey](results/davis_blur_grey_samples.png)
 
-3.c Finetuned:
+3.c Finetuned from 3.a:
+
+![davis finetune_blur](results/davis_finetune_blur_samples.png)
+
+3.c Finetuned from 3.b:
 
 ![davis finetune_blur_grey](results/davis_finetune_blur_grey_samples.png)
 
@@ -414,27 +432,36 @@ Baseline:
 
 ![co3d blur_grey](results/co3d_blur_grey_samples.png)
 
-3.c Finetuned:
+3.c Finetuned from 3.a:
+
+![co3d finetune_blur](results/co3d_finetune_blur_samples.png)
+
+3.c Finetuned from 3.b:
 
 ![co3d finetune_blur_grey](results/co3d_finetune_blur_grey_samples.png)
 
 ### Discussion
 
-- **DAVIS:** the diets made little difference. mBO is between 24.30 and 24.93 for all
-  four models. The finetuned model has the highest FG-ARI and mBO of the four, but the
-  gaps are under 1 point and there is only one seed. All models beat the grid on mBO by
+- **DAVIS:** the differences are small. mBO is between 24.30 and 25.43 for the five
+  models. The model finetuned from 3.a has the highest FG-ARI and mBO of the five, 0.63
+  and 1.13 points above the baseline, and the one finetuned from 3.b is second on both.
+  With one seed this is only a slight improvement. All models beat the grid on mBO by
   about 2 to 3 points but are below it on FG-ARI, so they do not segment the objects
   reliably. With 61 training videos, the small training set is a likely reason.
 - **CO3D:** all models are well above the grid on mBO (37.19 to 43.00 against 24.53).
-  Blur alone gave the highest mBO, 1.64 points above the baseline. Blur with greyscale
-  was 3.39 points below the baseline and the finetuned model 4.17 points below it, so
-  the staged return to sharp colour did not improve segmentation here.
+  Blur alone gave the highest mBO, 1.64 points above the baseline. The model finetuned
+  from 3.a was 1.36 points below the baseline, blur with greyscale 3.39 below and the
+  model finetuned from 3.b 4.17 below. The staged return to sharp colour did not improve
+  segmentation here.
+- **Starting point for 3.c:** on both datasets, finetuning from the blurred colour model
+  (3.a) gave a higher mBO than finetuning from the blurred greyscale model (3.b).
 - **FG-ARI on CO3D is close to zero for every run, including the grid.** Each CO3D video
   has one annotated object. With a single foreground segment, the ARI of a clip is 100
   only if the whole object falls in one slot and 0 if it is split at all. The samples
   show objects split over several slots, so mBO is the more useful score on CO3D.
-- The hypothesis that a developmental diet improves segmentation is therefore not
-  clearly supported by these runs.
+- Finetuning came out slightly ahead of the baseline on DAVIS but behind it on CO3D, so
+  these runs do not clearly support the hypothesis that a developmental diet improves
+  segmentation.
 
 ### Limitations of Phase 3
 
@@ -456,3 +483,9 @@ Baseline:
   year={2022}
 }
 ```
+
+The visual diets in Phase 3 follow:
+
+- Cai, Y., Lin, Q., Nunna, B. S., and Zhang, M. "Learning to See Through a Baby's Eyes:
+  Early Visual Diets Enable Robust Visual Intelligence in Humans and Machines." CVPR
+  2026, pp. 13766-13780. Code: https://github.com/ZhangLab-DeepNeuroCogLab/CATDiet
