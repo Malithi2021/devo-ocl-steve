@@ -205,7 +205,8 @@ main commands are given below.
 The CO3D v2 subset was prepared at 64x64 with `prep_co3d.py`. The script reads the
 frames and foreground masks directly from the remote zip archives using `remotezip`,
 which avoids downloading the full dataset. The 10 categories were selected by index
-number, and the `even` set was used in this work:
+number. The index number for this work is 268202T, which is even, so the `even` set
+(the second 10 categories) was used:
 
 | `--index_parity` | Categories |
 |---|---|
@@ -383,10 +384,19 @@ FG-ARI is close to zero for all CO3D runs because each video has only one annota
 object. In this case, the index is 100 for a clip only if the whole object is assigned
 to one slot, and 0 otherwise. mBO was therefore used to compare the CO3D runs.
 
-On DAVIS, the differences between the five models were small, and all of them scored
-below the grid in FG-ARI. On CO3D, training on blurred videos gave the highest mBO, and
-finetuning did not improve on the baseline. The finetuned models were also trained for
-30 more epochs than the baseline.
+On DAVIS, the differences between the five models were small (FG-ARI 7.35 to 8.23, mBO
+24.30 to 25.43). All of them scored below the fixed grid in FG-ARI (10.41) but above it
+in mBO (22.15). In the sample images, the models often split one object across several
+slots, and the regions appear to follow colour and position more than whole objects.
+FG-ARI penalises this splitting. For clips with only one annotated object, it is 0
+unless the whole object is in one slot.
+
+On CO3D, all models scored well above the grid in mBO (37.19 to 43.00, compared with
+24.53). The model trained on blurred videos had the highest mBO (43.00, compared with
+41.36 for the baseline). However, it was tested on blurred videos and the baseline on
+sharp videos, and each model was trained with one seed, so this small difference is not
+conclusive. Finetuning did not improve on the CO3D baseline, although the finetuned
+models were trained for 30 more epochs.
 
 ### Sample segmentations: DAVIS
 
@@ -437,10 +447,26 @@ Baseline:
 
 ## References
 
+Caelles, S., Pont-Tuset, J., Perazzi, F., Montes, A., Maninis, K.-K., and Van Gool, L.
+(2019). The 2019 DAVIS Challenge on VOS: Unsupervised Multi-Object Segmentation.
+arXiv:1905.00737.
+
 Cai, Y., Lin, Q., Nunna, B. S., and Zhang, M. (2026). Learning to See Through a Baby's
 Eyes: Early Visual Diets Enable Robust Visual Intelligence in Humans and Machines. In
 Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pp.
 13766-13780. Code: https://github.com/ZhangLab-DeepNeuroCogLab/CATDiet
+
+Greff, K., et al. (2022). Kubric: A Scalable Dataset Generator. In Proceedings of the
+IEEE/CVF Conference on Computer Vision and Pattern Recognition. (MOVi-A)
+
+Pont-Tuset, J., Perazzi, F., Caelles, S., Arbeláez, P., Sorkine-Hornung, A., and Van
+Gool, L. (2017). The 2017 DAVIS Challenge on Video Object Segmentation.
+arXiv:1704.00675.
+
+Reizenstein, J., Shapovalov, R., Henzler, P., Sbordone, L., Labatut, P., and Novotny, D.
+(2021). Common Objects in 3D: Large-Scale Learning and Evaluation of Real-Life 3D
+Category Reconstruction. In Proceedings of the IEEE/CVF International Conference on
+Computer Vision.
 
 Singh, G., Wu, Y.-F., and Ahn, S. (2022). Simple Unsupervised Object-Centric Learning
 for Complex and Naturalistic Videos. In Advances in Neural Information Processing
